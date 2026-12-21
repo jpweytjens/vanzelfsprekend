@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Johannes Weytjens", email = "github@peregrinus.be" }
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "matplotlib>=3.10.9",
     "mizani>=0.14.6",
@@ -26,7 +26,6 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Framework :: Matplotlib",
     "Intended Audience :: Science/Research",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
