@@ -563,15 +563,19 @@ wheels = [
 
 [[package]]
 name = "mizani"
-version = "0.14.6.post9+g4f205c271"
-source = { git = "https://github.com/has2k1/mizani?rev=4f205c2714b79554209c9dfd89432517649dfb72#4f205c2714b79554209c9dfd89432517649dfb72" }
+version = "0.15.0a1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pandas" },
+    { name = "python-dateutil" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "tzdata", marker = "sys_platform == 'emscripten' or sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/49/91/2a456c7259b7af5f835afe8f4dab712c7415399b8fd4d7a856dbbf55951d/mizani-0.15.0a1.tar.gz", hash = "sha256:4bad74b52f080bac3a406a309aa4840622d93de2dc998cd5942eb03d5f03264f", size = 704548, upload-time = "2026-12-18T11:43:19.979Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c5/3a/a30a538e4eff097f1582fc2b25d45d86e20de77ce5a9833d0f811f8ed990/mizani-0.15.0a1-py3-none-any.whl", hash = "sha256:c6e76bbc9c37f9c930092a1c6905bd176183a27c376ce34f925d569fb425b743", size = 137634, upload-time = "2026-12-18T11:43:18.385Z" },
 ]
 
 [[package]]
@@ -1402,7 +1406,7 @@ examples = [
 [package.metadata]
 requires-dist = [
     { name = "matplotlib", specifier = ">=3.10.9" },
-    { name = "mizani", git = "https://github.com/has2k1/mizani?rev=4f205c2714b79554209c9dfd89432517649dfb72" },
+    { name = "mizani", specifier = ">=0.15.0a1" },
     { name = "numpy", specifier = ">=2.2.6" },
 ]
 
