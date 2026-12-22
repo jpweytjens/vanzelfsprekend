@@ -25,4 +25,6 @@ jobs:
       - name: Wheel ships the datasets
         run: |
           count=$(unzip -l dist/vanzelfsprekend-*.whl | grep -c 'vanzelfsprekend/datasets/.*\.csv$')
-          test "$count" -eq 8
+          expected=$(ls src/vanzelfsprekend/datasets/*.csv | wc -l)
+          test "$expected" -gt 0
+          test "$count" -eq "$expected"
