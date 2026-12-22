@@ -1,4 +1,5 @@
 import io
+import warnings
 
 import matplotlib
 
@@ -8,7 +9,7 @@ import numpy as np
 import pytest
 
 import vanzelfsprekend as vzs
-from vanzelfsprekend.hook import add_applier, get_state
+from vanzelfsprekend.hook import MAX_REDRAWS, add_applier, get_state
 
 
 def _boom(ax):
@@ -134,4 +135,34 @@ def test_an_invisible_shift_of_the_axes_asks_for_no_redraw(place):
     box = ax.get_position()
     ax.set_position([box.x0, box.y0, box.width * (1 + 1e-9), box.height * (1 + 1e-9)])
     assert _redraws_until_quiet(fig) == 0
+    plt.close(fig)
+
+
+def test_redraws_stop_at_the_cap_and_warn_once():
+    # An updater that never reports itself settled must not keep a window
+    # redrawing for ever, whatever the reason it never settles.
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [0, 1, 4])
+    vzs.apply(ax)
+    add_applier(ax, "restless", lambda _ax: True)
+    with pytest.warns(UserWarning, match="did not settle") as record:  # noqa: PT031
+        assert _redraws_until_quiet(fig) == MAX_REDRAWS
+        # a later draw from outside gets the full allowance again, silently
+        assert _redraws_until_quiet(fig) == MAX_REDRAWS
+    assert len(record) == 1
+    plt.close(fig)
+
+
+def test_a_figure_that_settles_keeps_its_full_allowance():
+    # Only redraws in a row count: one quiet draw resets the tally.
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [0, 1, 4])
+    vzs.apply(ax)
+    pending = []
+    add_applier(ax, "sometimes", lambda _ax: bool(pending and pending.pop()))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for _ in range(3 * MAX_REDRAWS):
+            pending.append(True)
+            assert _redraws_until_quiet(fig) == 1
     plt.close(fig)

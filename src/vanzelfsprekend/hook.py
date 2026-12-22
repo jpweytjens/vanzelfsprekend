@@ -5,8 +5,9 @@ callable ``applier(ax) -> bool`` returning whether it changed anything
 this call. Concerns (the range frame, the labels, later marks) register
 their applier by name; the hook ORs the results and requests a single
 redraw when anything changed. The hooks of one figure act as one: a draw
-runs every hooked axes' appliers before that redraw is requested. This
-module knows nothing about frames or labels.
+runs every hooked axes' appliers before that redraw is requested, and at
+most `MAX_REDRAWS` are requested in a row. This module knows nothing about
+frames or labels.
 """
 
 import traceback
@@ -18,6 +19,15 @@ from matplotlib.backend_bases import Event
 from matplotlib.figure import Figure
 
 _STATE_ATTR = "_vanzelfsprekend_state"
+_REDRAWS_ATTR = "_vanzelfsprekend_redraws"
+
+MAX_REDRAWS = 5
+"""Redraws in a row the hook may ask for before it stops and warns.
+
+Furniture is placed against drawn text, so a change can call for another
+draw, and a layout engine answers each placement by resizing the axes. The
+figures measured settle in two; the cap is what guarantees an end.
+"""
 
 
 def get_state(ax: Axes) -> dict | None:
@@ -119,8 +129,25 @@ def _make_on_draw(ax: Axes) -> Callable[[Event], None]:
         changed = False
         for member in hooked:
             changed = _run_in_draw(member) or changed
-        if changed:
-            event.canvas.draw_idle()
+        figure = event.canvas.figure
+        tally = figure.__dict__.setdefault(_REDRAWS_ATTR, {"row": 0, "warned": False})
+        if not changed:
+            tally["row"] = 0
+            return
+        if tally["row"] >= MAX_REDRAWS:
+            # start over, so a later draw from outside is settled again
+            tally["row"] = 0
+            if not tally["warned"]:
+                tally["warned"] = True
+                warnings.warn(
+                    f"vanzelfsprekend: the figure did not settle after "
+                    f"{MAX_REDRAWS} redraws in a row, so the hook stopped "
+                    "asking; the frame may be a step stale.",
+                    stacklevel=2,
+                )
+            return
+        tally["row"] += 1
+        event.canvas.draw_idle()
 
     return _on_draw
 
