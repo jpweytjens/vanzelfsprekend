@@ -259,6 +259,47 @@ def test_ylabel_where_right_beside_sits_level_with_the_top_tick():
     plt.close(fig)
 
 
+def test_ylabel_above_clears_a_top_secondarys_tick_labels():
+    # The space above the top y tick is where a top secondary draws, so
+    # the above-label rises over its tick labels, keeping its left edge.
+    fig, ax = _sin_axes()
+    secax = vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
+    label = vzs.ylabel(ax, "voltage (V)")
+    fig.canvas.draw()
+    ticks_top = max(t.get_window_extent().y1 for t in secax.xaxis.get_ticklabels())
+    box = label.get_window_extent()
+    assert box.y0 > ticks_top
+    top_tick = ax.yaxis.get_ticklabels()[-1].get_window_extent()
+    assert box.x0 == pytest.approx(top_tick.x0, abs=1.0)
+    plt.close(fig)
+
+
+def test_right_ylabel_above_clears_a_top_secondarys_tick_labels():
+    fig, ax = _sin_axes()
+    top = vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
+    vzs.secondary_frame(ax, (lambda v: 1000 * v, lambda v: v / 1000), where="right")
+    label = vzs.ylabel(ax, "millivolt", where="right")
+    fig.canvas.draw()
+    ticks_top = max(t.get_window_extent().y1 for t in top.xaxis.get_ticklabels())
+    assert label.get_window_extent().y0 > ticks_top
+    plt.close(fig)
+
+
+def test_ylabel_above_ignores_a_bottom_secondary():
+    fig, ax = _sin_axes()
+    plain = vzs.ylabel(ax, "voltage (V)")
+    fig.canvas.draw()
+    expected = plain.get_window_extent().y0
+    plt.close(fig)
+
+    fig, ax = _sin_axes()
+    vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad), where="bottom")
+    label = vzs.ylabel(ax, "voltage (V)")
+    fig.canvas.draw()
+    assert label.get_window_extent().y0 == pytest.approx(expected, abs=0.5)
+    plt.close(fig)
+
+
 def test_secondary_label_takes_the_hosts_label_ink():
     fig, ax = _sin_axes()
     secax = vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
