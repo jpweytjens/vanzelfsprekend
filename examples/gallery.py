@@ -446,7 +446,7 @@ def radian_axes() -> None:
     secax.tick_params(direction="in")
 
     vzs.xlabel(ax, "phase (rad)")
-    vzs.ylabel(ax, "voltage (V)", place="beside")
+    vzs.ylabel(ax, "voltage (V)")
     vzs.line_labels(ax)
     # --8<-- [end:radian_axes]
     save(fig, "radian_axes")
