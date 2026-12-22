@@ -11,6 +11,20 @@ from matplotlib.transforms import ScaledTranslation, Transform
 from vanzelfsprekend.frame import _frame_span, _is_date_converter
 from vanzelfsprekend.hook import add_applier, ensure_state, get_state, run_appliers
 
+_SETTLED = 0.05
+"""Pixels a label may sit from its computed place and still count as placed.
+
+A label's place is measured from drawn text, so it carries rounding noise
+that changes from draw to draw, and a layout engine resizes the axes a
+little on every draw. Counting such a difference as a move asks for a
+redraw each time, which in a window never ends.
+"""
+
+
+def _moved(placed: float, computed: float, extent: float) -> bool:
+    """Whether two axes fractions differ visibly along `extent` pixels of axes."""
+    return abs(computed - placed) * extent > _SETTLED
+
 
 def xlabel(
     ax: Axes,
@@ -371,7 +385,7 @@ def _place_xlabel(ax: Axes, spine: str, flush: bool) -> bool:
         if flush_frac is not None:
             frac = max(frac, flush_frac)
     pos = ax.xaxis.label.get_position()
-    if pos[0] == frac:
+    if not _moved(pos[0], frac, ax.bbox.width):
         return False
     ax.xaxis.label.set_position((frac, pos[1]))
     return True
@@ -395,7 +409,7 @@ def _place_ylabel_beside(ax: Axes, spine: str) -> bool:
         if tick_frac >= frac:
             frac = tick_frac + _top_label_offset(ax, top) / ax.bbox.height
     pos = ax.yaxis.label.get_position()
-    if pos[1] == frac:
+    if not _moved(pos[1], frac, ax.bbox.height):
         return False
     ax.yaxis.label.set_position((pos[0], frac))
     return True
@@ -498,7 +512,10 @@ def _place_ylabel_above(
         above_text.set_horizontalalignment(alignment)
         changed = True
     pos = above_text.get_position()
-    if abs(pos[0] - target[0]) > 1e-4 or abs(pos[1] - target[1]) > 1e-4:
+    # in pixels through the label's own transform: `ax` is a hairline
+    # strip when the label belongs to a secondary frame
+    to_pixels = above_text.get_transform().transform
+    if np.abs(to_pixels(target) - to_pixels(pos)).max() > _SETTLED:
         above_text.set_position(target)
         changed = True
     return changed
