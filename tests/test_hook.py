@@ -83,3 +83,55 @@ def test_a_failing_panel_does_not_stop_the_others_settling():
         fig.canvas.draw()
     assert sound in ran
     plt.close(fig)
+
+
+def _redraws_until_quiet(fig, limit=50):
+    """Count the redraws the hook asks for, served one by one as a window does."""
+    queued = []
+    fig.canvas.draw_idle = lambda *args, **kwargs: queued.append(True)
+    fig.canvas.draw()
+    for count in range(limit):
+        if not queued:
+            return count
+        queued.clear()
+        fig.canvas.draw()
+    return None
+
+
+@pytest.mark.parametrize("layout", ["constrained", "compressed", "tight"])
+@pytest.mark.filterwarnings("ignore:constrained_layout not applied")
+def test_hook_goes_quiet_under_a_layout_engine(layout):
+    # A layout engine resizes the axes around the furniture on every draw,
+    # and the furniture is then placed against the resized axes. The two
+    # must stop once the corrections are too small to see, or a window
+    # redraws for ever.
+    fig, axes = plt.subplots(2, 3, figsize=(10.6, 5.4), layout=layout)
+    x = np.linspace(0, 4 * np.pi, 400)
+    for ax in axes.flat:
+        ax.plot(x, 8.7 * np.sin(x))
+        vzs.apply(ax)
+        vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
+        vzs.xlabel(ax, "phase (deg)", where="top")
+        vzs.xlabel(ax, "phase (rad)")
+        # long enough to set the left margin the engine reserves
+        vzs.ylabel(ax, "resistor voltage (V)")
+    assert _redraws_until_quiet(fig) is not None
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("place", ["above", "beside"])
+def test_an_invisible_shift_of_the_axes_asks_for_no_redraw(place):
+    # Rounding noise in the axes box, as a layout engine leaves on every
+    # draw, moves each label's computed place by far less than a pixel.
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [0, 1, 4])
+    vzs.apply(ax)
+    vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
+    vzs.xlabel(ax, "degrees", where="top")
+    vzs.xlabel(ax, "radians")
+    vzs.ylabel(ax, "a long y label (unit)", place=place)
+    assert _redraws_until_quiet(fig) is not None
+    box = ax.get_position()
+    ax.set_position([box.x0, box.y0, box.width * (1 + 1e-9), box.height * (1 + 1e-9)])
+    assert _redraws_until_quiet(fig) == 0
+    plt.close(fig)
