@@ -1,3 +1,5 @@
+import warnings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -305,6 +307,32 @@ def test_ylabel_above_ignores_a_bottom_secondary():
     fig.canvas.draw()
     assert label.get_horizontalalignment() == "left"
     assert label.get_window_extent().y0 == pytest.approx(expected, abs=0.5)
+    plt.close(fig)
+
+
+def test_secondary_labels_are_placed_before_the_first_draw():
+    # matplotlib gives a secondary its limits only when it draws; a label
+    # placed against the stale 0..1 landed hundreds of axes widths away.
+    fig, ax = _sin_axes()
+    vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
+    vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad), where="right")
+    top = vzs.xlabel(ax, "degrees", where="top")
+    right = vzs.ylabel(ax, "degrees", where="right")
+    assert 0.0 <= top.get_position()[0] <= 1.5
+    assert 0.0 <= right.get_position()[1] <= 1.5
+    plt.close(fig)
+
+
+def test_secondary_label_leaves_constrained_layout_its_first_draw():
+    fig, ax = plt.subplots(layout="constrained")
+    x = np.linspace(0, 2 * np.pi, 200)
+    ax.plot(x, np.sin(x))
+    vzs.apply(ax)
+    vzs.secondary_frame(ax, (np.rad2deg, np.deg2rad))
+    vzs.xlabel(ax, "degrees", where="top")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        fig.canvas.draw()
     plt.close(fig)
 
 
