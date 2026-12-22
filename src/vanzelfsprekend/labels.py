@@ -332,6 +332,15 @@ def _apply_labels(ax: Axes) -> bool:
         for entry in state.get("secondary", [])
     ]
     for target, x_spine, y_spine, store in targets:
+        if target is not ax:
+            # matplotlib derives a secondary's limits and its place on
+            # the host only when the secondary draws. Until then the
+            # limits read 0..1 and its tick labels sit anywhere, and a
+            # label placed against either lands far off the figure.
+            target._set_lims()
+            locator = target.get_axes_locator()
+            if locator is not None:
+                target.apply_aspect(locator(target, None))
         if "x" in active and target.get_xlabel() and x_spine in ("bottom", "top"):
             flush = store.get("xlabel_flush", True)
             changed = _place_xlabel(target, x_spine, flush) or changed
