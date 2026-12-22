@@ -9,7 +9,13 @@ from matplotlib.text import Text
 from matplotlib.transforms import ScaledTranslation, Transform
 
 from vanzelfsprekend.frame import _frame_span, _is_date_converter
-from vanzelfsprekend.hook import add_applier, ensure_state, get_state, run_appliers
+from vanzelfsprekend.hook import (
+    add_applier,
+    drawing,
+    ensure_state,
+    get_state,
+    run_appliers,
+)
 
 
 def xlabel(
@@ -336,7 +342,12 @@ def _apply_labels(ax: Axes) -> bool:
             continue
         above_text = store.get("ylabel_above_text")
         if above_text is not None:
-            changed = _place_ylabel_above(target, y_spine, above_text) or changed
+            changed = (
+                _place_ylabel_above(
+                    target, y_spine, above_text, _top_secondary_ticklabels_top(ax)
+                )
+                or changed
+            )
         elif target.get_ylabel():
             changed = _place_ylabel_beside(target, y_spine) or changed
     return changed
@@ -436,13 +447,42 @@ def _apply_date_offset(ax: Axes) -> bool:
     return changed
 
 
-def _place_ylabel_above(ax: Axes, spine: str, above_text: Text) -> bool:
+def _top_secondary_ticklabels_top(ax: Axes) -> float | None:
+    """Display-space top of a top secondary frame's tick labels, or `None`.
+
+    `None` when `ax` hosts no secondary along the top, or it draws no
+    tick label yet. Also `None` outside a draw: matplotlib places a
+    secondary axes during the draw, so at a call its tick labels have no
+    position to measure.
+    """
+    if not drawing(ax):
+        return None
+    tops: list[float] = []
+    for entry in (get_state(ax) or {}).get("secondary", []):
+        if entry["spine"] != "top":
+            continue
+        for label in entry["secax"].xaxis.get_ticklabels():
+            if not label.get_text():
+                continue
+            try:
+                tops.append(float(label.get_window_extent().y1))
+            except RuntimeError:
+                return None
+    return max(tops, default=None)
+
+
+def _place_ylabel_above(
+    ax: Axes, spine: str, above_text: Text, clear: float | None = None
+) -> bool:
     """Stack the managed above-label over the top tick label, left aligned.
 
     Anchored on the topmost drawn tick label's measured left/top edge,
     so it tracks the tick label's rendered width, and lifted clear of it
     by `ax.yaxis.labelpad`. A `'data'` end runs the spine past that tick,
-    so the lift clears whichever of the two reaches higher. The above-label
+    so the lift clears whichever of the two reaches higher. `clear` is the
+    display-space top of a top secondary frame's tick labels, which draw in
+    the space above the top tick: the label rises over them too, and shares
+    their axis label's row rather than climbing past it. The above-label
     is a plain text child in its own axes' `transAxes` (the host's, even
     for a secondary frame's label), so a `set_position` sticks; nothing
     else moves it each draw.
@@ -461,6 +501,10 @@ def _place_ylabel_above(ax: Axes, spine: str, above_text: Text) -> bool:
         vmin, vmax = ax.get_ylim()
         end = _axes_fraction(ax.yaxis, _span_end(ax.yaxis, span), vmin, vmax)
         upper = max(upper, end)
+    if clear is not None:
+        upper = max(
+            upper, above_text.get_transform().inverted().transform((0, clear))[1]
+        )
     gap = ax.yaxis.labelpad * ax.figure.dpi / 72.0 / ax.bbox.height
     target = (float(left), float(upper) + gap)
     pos = above_text.get_position()
